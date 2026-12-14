@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10131f">
+    <meta name="description" content="一款打开浏览器即可游玩的俄罗斯方块小游戏。">
+    <link rel="icon" href="data:,">
+    <title>方块之间 · 俄罗斯方块</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #10131f;
+        color: #f3f4f8;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        --muted: #9ba2b5;
+        --panel: rgba(26, 30, 45, 0.88);
+        --line: rgba(255, 255, 255, 0.08);
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        padding: 32px 18px;
+        background:
+          radial-gradient(ellipse at 18% 18%, rgba(84, 70, 180, 0.2), transparent 35%),
+          radial-gradient(ellipse at 85% 78%, rgba(25, 151, 164, 0.12), transparent 38%),
+          #10131f;
+      }
+
+      .shell { width: min(100%, 680px); }
+
+      header {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 20px;
+        margin: 0 0 20px;
+      }
+
+      .eyebrow {
+        margin: 0 0 7px;
+        color: #9d91ff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+      }
+
+      h1 { margin: 0; font-size: clamp(25px, 5vw, 34px); letter-spacing: -0.04em; }
+      .subtitle { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+
+      .status {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 11px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: #c5c9d5;
+        font-size: 12px;
+      }
+
+      .status::before {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #65e0b0;
+        content: "";
+        box-shadow: 0 0 10px rgba(101, 224, 176, 0.7);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 300px) 1fr;
+        align-items: start;
+        gap: 16px;
+      }
+
+      .board-frame {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        max-width: 300px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 14px;
+        background: #0b0e18;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4), 0 0 35px rgba(112, 93, 240, 0.08);
+      }
+
+      #game {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1 / 2;
+      }
+
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 9px;
+        padding: 24px;
+        background: rgba(8, 10, 17, 0.82);
+        text-align: center;
+        backdrop-filter: blur(5px);
+      }
+
+      .overlay[hidden] { display: none; }
+      .overlay strong { font-size: 25px; letter-spacing: -0.03em; }
+      .overlay span { color: #bbc0ce; font-size: 13px; line-height: 1.6; }
+
+      .sidebar { display: grid; gap: 12px; }
+      .panel {
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+      }
+
+      .panel-label {
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+      }
+
+      #next-piece {
+        display: block;
+        width: 120px;
+        height: 88px;
+        max-width: 100%;
+        margin: 0 auto;
+      }
+
+      .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 10px; }
+      .stat span { display: block; color: var(--muted); font-size: 11px; }
+      .stat strong { display: block; margin-top: 3px; font-size: 21px; font-variant-numeric: tabular-nums; }
+
+      .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      button {
+        min-height: 39px;
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        border-radius: 9px;
+        background: #292e42;
+        color: #f3f4f8;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 130ms ease, transform 130ms ease;
+      }
+
+      button:hover { background: #373d56; }
+      button:active { transform: translateY(1px); }
+      button:focus-visible { outline: 2px solid #a69aff; outline-offset: 2px; }
+      .primary { grid-column: 1 / -1; border-color: transparent; background: #7564ef; }
+      .primary:hover { background: #8879ff; }
+
+      .controls { display: grid; gap: 7px; color: #c0c5d2; font-size: 11px; }
+      .control-row { display: flex; justify-content: space-between; gap: 8px; }
+      kbd {
+        min-width: 23px;
+        padding: 3px 6px;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        border-radius: 5px;
+        background: #202438;
+        color: #eef0f6;
+        font: inherit;
+        text-align: center;
+      }
+
+      .touch-controls { display: none; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+      .touch-controls button { min-height: 44px; font-size: 16px; touch-action: manipulation; }
+
+      footer { margin-top: 17px; color: #747b8f; font-size: 11px; text-align: center; }
+
+      @media (max-width: 560px) {
+        body { padding: 22px 14px; }
+        header { align-items: start; }
+        .status { margin-top: 4px; font-size: 0; }
+        .status::before { width: 8px; height: 8px; }
+        .layout { grid-template-columns: minmax(0, 1fr) minmax(112px, 0.72fr); gap: 10px; }
+        .sidebar { gap: 9px; }
+        .panel { padding: 12px; }
+        .stat strong { font-size: 18px; }
+        .touch-controls { display: grid; }
+        .controls-panel { display: none; }
+      }
+
+      @media (max-width: 380px) {
+        .layout { grid-template-columns: minmax(0, 1fr) 112px; }
+        .panel { padding: 10px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <div>
+          <p class="eyebrow">MINI ARCADE · 01</p>
+          <h1>方块之间</h1>
+          <p class="subtitle">放下烦恼，消掉一行。</p>
+        </div>
+        <span class="status" id="status">游戏进行中</span>
+      </header>
+
+      <section class="layout" aria-label="俄罗斯方块游戏">
+        <div class="board-frame">
+          <canvas id="game" aria-label="俄罗斯方块游戏区域"></canvas>
+          <div class="overlay" id="overlay" hidden>
+            <strong id="overlay-title"></strong>
+            <span id="overlay-message"></span>
+          </div>
+        </div>
+
+        <aside class="sidebar">
+          <section class="panel">
+            <p class="panel-label">下一个 NEXT</p>
+            <canvas id="next-piece" aria-label="下一个方块"></canvas>
+          </section>
+
+          <section class="panel stats" aria-label="游戏统计">
+            <div class="stat"><span>分数</span><strong id="score">0</strong></div>
+            <div class="stat"><span>最高分</span><strong id="best">0</strong></div>
+            <div class="stat"><span>消除行数</span><strong id="lines">0</strong></div>
+            <div class="stat"><span>等级</span><strong id="level">1</strong></div>
+          </section>
+
+          <section class="panel actions" aria-label="游戏操作">
+            <button class="primary" id="restart" type="button">重新开始</button>
+            <button id="pause" type="button">暂停</button>
+            <button id="sound" type="button" aria-pressed="false">音效：关</button>
+          </section>
+
+          <section class="panel controls-panel">
+            <p class="panel-label">键盘操作</p>
+            <div class="controls">
+              <div class="control-row"><span>移动</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+              <div class="control-row"><span>软降</span><kbd>↓</kbd></div>
+              <div class="control-row"><span>旋转</span><kbd>↑</kbd></div>
+              <div class="control-row"><span>硬降</span><kbd>空格</kbd></div>
+              <div class="control-row"><span>暂停</span><kbd>P</kbd></div>
+            </div>
+          </section>
+        </aside>
+      </section>
+
+      <div class="touch-controls" aria-label="触屏操作">
+        <button type="button" data-action="left" aria-label="左移">←</button>
+        <button type="button" data-action="down" aria-label="下移">↓</button>
+        <button type="button" data-action="rotate" aria-label="旋转">↻</button>
+        <button type="button" data-action="right" aria-label="右移">→</button>
+      </div>
+      <footer>使用方向键或触屏操作 · 空格键快速下落</footer>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const COLS = 10;
+        const ROWS = 20;
+        const CELL = 30;
+        const COLORS = {
+          I: "#45d9e8", O: "#ffd166", T: "#ae83ff", S: "#70e0a1",
+          Z: "#ff7189", J: "#668cff", L: "#ffa45c"
+        };
+        const SHAPES = {
+          I: [[1, 1, 1, 1]],
+          O: [[1, 1], [1, 1]],
+          T: [[0, 1, 0], [1, 1, 1]],
+          S: [[0, 1, 1], [1, 1, 0]],
+          Z: [[1, 1, 0], [0, 1, 1]],
+          J: [[1, 0, 0], [1, 1, 1]],
+          L: [[0, 0, 1], [1, 1, 1]]
+        };
+
+        const gameCanvas = document.querySelector("#game");
+        const gameContext = gameCanvas.getContext("2d");
+        const previewCanvas = document.querySelector("#next-piece");
+        const previewContext = previewCanvas.getContext("2d");
+        const overlay = document.querySelector("#overlay");
+        const status = document.querySelector("#status");
+        const scoreLabel = document.querySelector("#score");
+        const bestLabel = document.querySelector("#best");
+        const linesLabel = document.querySelector("#lines");
+        const levelLabel = document.querySelector("#level");
+        const restartButton = document.querySelector("#restart");
+        const pauseButton = document.querySelector("#pause");
+        const soundButton = document.querySelector("#sound");
+
+        let board;
+        let current;
+        let next;
+        let bag = [];
+        let score = 0;
+        let lines = 0;
+        let best = readBest();
+        let paused = false;
+        let ended = false;
+        let dropElapsed = 0;
+        let previousTime = 0;
+        let soundEnabled = false;
+        let audioContext;
+
+        function readBest() {
+          try {
+            return Number(window.localStorage.getItem("fangkuai-best")) || 0;
+          } catch {
+            return 0;
+          }
+        }
+
+        function resizeCanvas(canvas, context, width, height) {
+          const ratio = window.devicePixelRatio || 1;
+          canvas.width = width * ratio;
+          canvas.height = height * ratio;
+          context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        }
+
+        function refillBag() {
+          bag = Object.keys(SHAPES);
+          for (let i = bag.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [bag[i], bag[j]] = [bag[j], bag[i]];
+          }
+        }
+
+        function takePiece() {
+          if (bag.length === 0) refillBag();
+          const type = bag.pop();
+          return { type, matrix: SHAPES[type].map(row => [...row]), x: 0, y: 0 };
+        }
+
+        function spawnPiece() {
+          current = next || takePiece();
+          next = takePiece();
+          current.x = Math.floor((COLS - current.matrix[0].length) / 2);
+          current.y = 0;
+          drawPreview();
+          if (collides(current, 0, 0, current.matrix)) endGame();
+        }
+
+        function collides(piece, dx, dy, matrix) {
+          for (let y = 0; y < matrix.length; y++) {
+            for (let x = 0; x < matrix[y].length; x++) {
+              if (!matrix[y][x]) continue;
+              const boardX = piece.x + x + dx;
+              const boardY = piece.y + y + dy;
+              if (boardX < 0 || boardX >= COLS || boardY >= ROWS) return true;
+              if (boardY >= 0 && board[boardY][boardX]) return true;
+            }
+          }
+          return false;
+        }
+
+        function rotateMatrix(matrix) {
+          return matrix[0].map((_, column) => matrix.map(row => row[column]).reverse());
+        }
+
+        function rotate() {
+          const rotated = rotateMatrix(current.matrix);
+          for (const offset of [0, -1, 1, -2, 2]) {
+            if (!collides(current, offset, 0, rotated)) {
+              current.x += offset;
+              current.matrix = rotated;
+              playTone(480, 0.035);
+              return;
+            }
+          }
+        }
+
+        function move(dx, dy) {
+          if (!collides(current, dx, dy, current.matrix)) {
+            current.x += dx;
+            current.y += dy;
+            return true;
+          }
+          return false;
+        }
+
+        function hardDrop() {
+          let distance = 0;
+          while (move(0, 1)) distance++;
+          score += distance;
+          lockPiece();
+          playTone(180, 0.08);
+        }
+
+        function lockPiece() {
+          current.matrix.forEach((row, y) => row.forEach((value, x) => {
+            if (value && current.y + y >= 0) {
+              board[current.y + y][current.x + x] = current.type;
+            }
+          }));
+
+          let cleared = 0;
+          board = board.filter(row => {
+            if (row.every(Boolean)) {
+              cleared++;
+              return false;
+            }
+            return true;
+          });
+          while (board.length < ROWS) board.unshift(Array(COLS).fill(0));
+
+          if (cleared) {
+            const points = [0, 100, 300, 500, 800][cleared] * level();
+            score += points;
+            lines += cleared;
+            playTone(660, 0.12);
+          } else {
+            playTone(260, 0.035);
+          }
+          spawnPiece();
+          updateStats();
+        }
+
+        function level() {
+          return Math.floor(lines / 10) + 1;
+        }
+
+        function updateStats() {
+          if (score > best) {
+            best = score;
+            try {
+              window.localStorage.setItem("fangkuai-best", String(best));
+            } catch {
+              // The game remains playable when browser storage is unavailable.
+            }
+          }
+          scoreLabel.textContent = score.toLocaleString("zh-CN");
+          bestLabel.textContent = best.toLocaleString("zh-CN");
+          linesLabel.textContent = String(lines);
+          levelLabel.textContent = String(level());
+        }
+
+        function drawCell(context, x, y, color, size = CELL) {
+          context.fillStyle = color;
+          context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+          context.fillStyle = "rgba(255,255,255,0.17)";
+          context.fillRect(x * size + 3, y * size + 3, size - 6, 2);
+        }
+
+        function drawBoard() {
+          gameContext.clearRect(0, 0, COLS * CELL, ROWS * CELL);
+          gameContext.fillStyle = "#0b0e18";
+          gameContext.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+
+          gameContext.strokeStyle = "rgba(255,255,255,0.045)";
+          gameContext.lineWidth = 1;
+          for (let x = 1; x < COLS; x++) {
+            gameContext.beginPath();
+            gameContext.moveTo(x * CELL + 0.5, 0);
+            gameContext.lineTo(x * CELL + 0.5, ROWS * CELL);
+            gameContext.stroke();
+          }
+          for (let y = 1; y < ROWS; y++) {
+            gameContext.beginPath();
+            gameContext.moveTo(0, y * CELL + 0.5);
+            gameContext.lineTo(COLS * CELL, y * CELL + 0.5);
+            gameContext.stroke();
+          }
+
+          board.forEach((row, y) => row.forEach((type, x) => {
+            if (type) drawCell(gameContext, x, y, COLORS[type]);
+          }));
+
+          if (current) {
+            let ghostY = current.y;
+            while (!collides(current, 0, ghostY - current.y + 1, current.matrix)) ghostY++;
+            current.matrix.forEach((row, y) => row.forEach((value, x) => {
+              if (!value) return;
+              gameContext.fillStyle = "rgba(255,255,255,0.12)";
+              gameContext.fillRect((current.x + x) * CELL + 2, (ghostY + y) * CELL + 2, CELL - 4, CELL - 4);
+              if (current.y + y >= 0) {
+                drawCell(gameContext, current.x + x, current.y + y, COLORS[current.type]);
+              }
+            }));
+          }
+        }
+
+        function drawPreview() {
+          const width = 120;
+          const height = 88;
+          const size = 22;
+          previewContext.clearRect(0, 0, width, height);
+          if (!next) return;
+          const matrix = next.matrix;
+          const left = (width - matrix[0].length * size) / 2;
+          const top = (height - matrix.length * size) / 2;
+          matrix.forEach((row, y) => row.forEach((value, x) => {
+            if (!value) return;
+            previewContext.fillStyle = COLORS[next.type];
+            previewContext.fillRect(left + x * size + 1, top + y * size + 1, size - 2, size - 2);
+            previewContext.fillStyle = "rgba(255,255,255,0.17)";
+            previewContext.fillRect(left + x * size + 3, top + y * size + 3, size - 6, 2);
+          }));
+        }
+
+        function showOverlay(title, message) {
+          document.querySelector("#overlay-title").textContent = title;
+          document.querySelector("#overlay-message").textContent = message;
+          overlay.hidden = false;
+        }
+
+        function endGame() {
+          ended = true;
+          status.textContent = "游戏结束";
+          pauseButton.textContent = "暂停";
+          showOverlay("游戏结束", `最终得分 ${score.toLocaleString("zh-CN")} · 点击「重新开始」再来一局`);
+        }
+
+        function togglePause() {
+          if (ended) return;
+          paused = !paused;
+          pauseButton.textContent = paused ? "继续" : "暂停";
+          status.textContent = paused ? "游戏已暂停" : "游戏进行中";
+          if (paused) showOverlay("休息一下", "点击「继续」或按 P 回到游戏");
+          else overlay.hidden = true;
+        }
+
+        function startGame() {
+          board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+          score = 0;
+          lines = 0;
+          bag = [];
+          next = takePiece();
+          paused = false;
+          ended = false;
+          dropElapsed = 0;
+          overlay.hidden = true;
+          status.textContent = "游戏进行中";
+          pauseButton.textContent = "暂停";
+          updateStats();
+          spawnPiece();
+        }
+
+        function playTone(frequency, duration) {
+          if (!soundEnabled) return;
+          try {
+            audioContext ||= new AudioContext();
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            oscillator.frequency.value = frequency;
+            gain.gain.setValueAtTime(0.055, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + duration);
+          } catch {
+            soundEnabled = false;
+            soundButton.textContent = "音效：关";
+            soundButton.setAttribute("aria-pressed", "false");
+          }
+        }
+
+        function handleAction(action) {
+          if (ended || paused) return;
+          if (action === "left") move(-1, 0);
+          if (action === "right") move(1, 0);
+          if (action === "down") {
+            if (!move(0, 1)) lockPiece();
+            else {
+              score += 1;
+              playTone(330, 0.025);
+            }
+          }
+          if (action === "rotate") rotate();
+          if (action === "drop") hardDrop();
+          updateStats();
+        }
+
+        function frame(time = 0) {
+          const delta = Math.min(time - previousTime, 100);
+          previousTime = time;
+          if (!paused && !ended && current) {
+            dropElapsed += delta;
+            const interval = Math.max(90, 800 - (level() - 1) * 65);
+            if (dropElapsed >= interval) {
+              dropElapsed = 0;
+              if (!move(0, 1)) lockPiece();
+            }
+          }
+          drawBoard();
+          updateStats();
+          requestAnimationFrame(frame);
+        }
+
+        document.addEventListener("keydown", event => {
+          const actions = {
+            ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down",
+            ArrowUp: "rotate", " ": "drop", x: "rotate", X: "rotate"
+          };
+          if (event.key.toLowerCase() === "p") {
+            event.preventDefault();
+            togglePause();
+            return;
+          }
+          const action = actions[event.key];
+          if (action) {
+            event.preventDefault();
+            handleAction(action);
+          }
+        });
+
+        document.querySelectorAll("[data-action]").forEach(button => {
+          button.addEventListener("click", () => handleAction(button.dataset.action));
+        });
+        restartButton.addEventListener("click", startGame);
+        pauseButton.addEventListener("click", togglePause);
+        soundButton.addEventListener("click", () => {
+          soundEnabled = !soundEnabled;
+          soundButton.textContent = soundEnabled ? "音效：开" : "音效：关";
+          soundButton.setAttribute("aria-pressed", String(soundEnabled));
+          if (soundEnabled) playTone(520, 0.06);
+        });
+
+        resizeCanvas(gameCanvas, gameContext, COLS * CELL, ROWS * CELL);
+        resizeCanvas(previewCanvas, previewContext, 120, 88);
+        bestLabel.textContent = best.toLocaleString("zh-CN");
+        startGame();
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
